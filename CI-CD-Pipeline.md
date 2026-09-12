@@ -7,7 +7,7 @@ AnagataSentinel uses **Jenkins** for CI/CD, running on a Windows agent (required
 ## Pipeline Stages
 
 ```
-Checkout → Install → Build Frontend → Lint → Test → Build → Package
+Checkout → Install → Build Frontend → Lint → Test → Build → Package → Release
 ```
 
 | Stage | Command | Description |
@@ -21,11 +21,35 @@ Checkout → Install → Build Frontend → Lint → Test → Build → Package
 | Frontend Test | `pnpm test -- --run` | 102 Vitest tests |
 | Build | `wails build` | Compile Go + embed frontend |
 | Package | `archiveArtifacts` | Archive `.exe` to Jenkins |
+| Release | GitHub API | Create release + upload `.exe` (tag only) |
 
-## Webhook Trigger
+## Triggers
+
+| Trigger | Condition | Action |
+|---------|-----------|--------|
+| Webhook | Push to `main` | Build + Test |
+| Webhook | Push tag `v*` | Build + Test + Release |
+| Manual | Jenkins UI | Build only |
+
+## Release Automation
+
+When a tag matching `v*` is pushed:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Pipeline will:
+1. Build and test the code
+2. Create GitHub Release with tag name
+3. Upload `AnagataSentinel.exe` as release asset
+
+Release URL: `https://github.com/evelinix/anagata/releases`
+
+## Webhook
 
 - **URL**: `https://jenkins.jmediatech.online/generic-webhook-trigger/invoke?token=sentinel-token`
-- **Events**: Push to `main` branch only
 - **Plugin**: Generic Webhook Trigger v2.4.3
 
 ## Jenkins Agent
@@ -38,10 +62,10 @@ Checkout → Install → Build Frontend → Lint → Test → Build → Package
 
 | ID | Type | Purpose |
 |----|------|---------|
-| `github-pat` | Username/Password | GitHub checkout |
+| `github-pat` | Username/Password | GitHub checkout + release API |
 
 ## Notes
 
 - Agent must be online to run builds
 - Windows-only: Wails requires WebView2 (Windows only)
-- `wailsjs/` bindings are committed to git to avoid chicken-and-egg issue with `pnpm build`
+- `wailsjs/` bindings are committed to git to avoid chicken-and-egg issue
